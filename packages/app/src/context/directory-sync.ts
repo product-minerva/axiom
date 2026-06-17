@@ -505,7 +505,17 @@ export const createDirSyncContext = (
                   limit,
                 })
 
-          await Promise.all([sessionReq, messagesReq])
+          await Promise.all([
+            sessionReq,
+            messagesReq,
+            client.v2.session.memory.review
+              .list({ sessionID })
+              .then((result) => {
+                if (!tracked(directory, sessionID)) return
+                setStore("memory_review", sessionID, result.data?.data ?? [])
+              })
+              .catch(() => undefined),
+          ])
         })
       },
       async diff(sessionID: string, opts?: { force?: boolean }) {

@@ -157,6 +157,11 @@ export function Prompt(props: PromptProps) {
   const dialog = useDialog()
   const toast = useToast()
   const status = createMemo(() => sync.data.session_status?.[props.sessionID ?? ""] ?? { type: "idle" })
+  const busyLabel = createMemo(() => {
+    const value = status()
+    if (value.type !== "busy" || !("label" in value)) return
+    return value.label
+  })
   const history = usePromptHistory()
   const stash = usePromptStash()
   const keymap = useOpencodeKeymap()
@@ -1515,6 +1520,9 @@ export function Prompt(props: PromptProps) {
                     </Show>
                   </box>
                   <box flexDirection="row" gap={1} flexShrink={0}>
+                    <Show when={busyLabel()}>
+                      {(label) => <text fg={theme.textMuted}>{label()}</text>}
+                    </Show>
                     {(() => {
                       const retry = createMemo(() => {
                         const s = status()

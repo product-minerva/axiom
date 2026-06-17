@@ -444,6 +444,9 @@ export const layer = Layer.effectDiscard(
         yield* SessionContextEpoch.requestReplacement(db, event.data.sessionID, seq)
       })
     })
+    yield* events.project(SessionEvent.Maintenance.Started, () => Effect.void)
+    yield* events.project(SessionEvent.Maintenance.Completed, () => Effect.void)
+    yield* events.project(SessionEvent.MemoryReview.Updated, () => Effect.void)
   }),
 )
 

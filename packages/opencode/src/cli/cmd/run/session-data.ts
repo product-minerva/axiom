@@ -1109,5 +1109,16 @@ export function reduceSessionData(input: SessionDataInput): SessionDataOutput {
     return out(data, commits)
   }
 
+  if (event.type === "session.status" && event.properties.sessionID === input.sessionID) {
+    const sessionStatus = event.properties.status
+    const label = "label" in sessionStatus ? sessionStatus.label : undefined
+    if (sessionStatus.type === "busy" && typeof label === "string" && label.length > 0) {
+      return out(data, commits, patch({ status: label }))
+    }
+    if (sessionStatus.type === "idle") {
+      return out(data, commits, patch({ status: "" }))
+    }
+  }
+
   return out(data, commits)
 }

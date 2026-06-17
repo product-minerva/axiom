@@ -7,6 +7,9 @@ import { Global } from "../global"
 import { Location } from "../location"
 import { PermissionV2 } from "../permission"
 import { PluginV2 } from "../plugin"
+import { PROJECT_CONTEXT_AGENT_PROMPT } from "../agent-project/prompt"
+import { PROJECT_MEMORY_AGENT_PROMPT } from "../agent-project/memory-prompt"
+import { editPermissions } from "../agent-project/memory-permissions"
 
 const TRUNCATION_GLOB = path.join(Global.Path.data, "tool-output", "*")
 const BUILD_SYSTEM =
@@ -128,7 +131,7 @@ export const Plugin = PluginV2.define({
         item.system ??= BUILD_SYSTEM
         item.mode = "primary"
         item.permissions.push(
-          ...PermissionV2.merge(defaults, [
+          ...PermissionV2.merge(defaults, editPermissions, [
             { action: "question", resource: "*", effect: "allow" },
             { action: "plan_enter", resource: "*", effect: "allow" },
           ]),
@@ -200,6 +203,22 @@ export const Plugin = PluginV2.define({
         item.mode = "primary"
         item.hidden = true
         item.system = PROMPT_SUMMARY
+        item.permissions.push(...PermissionV2.merge(defaults, [{ action: "*", resource: "*", effect: "deny" }]))
+      })
+
+      editor.update(AgentV2.ID.make("project-context"), (item) => {
+        item.description = "Updates the project's curated front-page context after a session completes"
+        item.mode = "primary"
+        item.hidden = false
+        item.system = PROJECT_CONTEXT_AGENT_PROMPT
+        item.permissions.push(...PermissionV2.merge(defaults, [{ action: "*", resource: "*", effect: "deny" }]))
+      })
+
+      editor.update(AgentV2.ID.make("project-memory"), (item) => {
+        item.description = "Proposes durable project memory after a session completes"
+        item.mode = "primary"
+        item.hidden = true
+        item.system = PROJECT_MEMORY_AGENT_PROMPT
         item.permissions.push(...PermissionV2.merge(defaults, [{ action: "*", resource: "*", effect: "deny" }]))
       })
     })

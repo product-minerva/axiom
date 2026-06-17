@@ -1,4 +1,4 @@
-import type { PermissionRequest, QuestionRequest, Session } from "@opencode-ai/sdk/v2/client"
+import type { PermissionRequest, QuestionRequest, MemoryPromotionInfo, Session } from "@opencode-ai/sdk/v2/client"
 
 function sessionTreeRequest<T>(
   session: Session[],
@@ -28,7 +28,10 @@ function sessionTreeRequest<T>(
     }
   }
 
-  const id = ids.find((id) => request[id]?.some(include))
+  const id = ids.find((id) => {
+    const list = request[id]
+    return Array.isArray(list) && list.some(include)
+  })
   if (!id) return
   return request[id]?.find(include)
 }
@@ -49,4 +52,12 @@ export function sessionQuestionRequest(
   include?: (item: QuestionRequest) => boolean,
 ) {
   return sessionTreeRequest(session, request, sessionID, include)
+}
+
+export function sessionMemoryReviewRequest(
+  session: Session[],
+  request: Record<string, MemoryPromotionInfo[] | undefined>,
+  sessionID?: string,
+) {
+  return sessionTreeRequest(session, request, sessionID, (item) => item.status === "pending")
 }

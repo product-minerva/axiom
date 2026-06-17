@@ -13,6 +13,7 @@ import { AgentGroup } from "./groups/agent"
 import { HealthGroup } from "./groups/health"
 import { PtyGroup } from "./groups/pty"
 import { QuestionGroup } from "./groups/question"
+import { MemoryReviewGroup } from "./groups/memory-review"
 import { ReferenceGroup } from "./groups/reference"
 import { Authorization } from "./middleware/authorization"
 import { LocationGroup } from "./groups/location"
@@ -37,6 +38,7 @@ export const Api = HttpApi.make("server")
   .add(EventGroup)
   .add(PtyGroup)
   .add(QuestionGroup)
+  .add(MemoryReviewGroup)
   .add(ReferenceGroup)
   .add(ProjectCopyGroup)
   .annotateMerge(

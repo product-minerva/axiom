@@ -382,6 +382,8 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }),
         )
       },
+      "session.next.maintenance.started": () => Effect.void,
+      "session.next.maintenance.completed": () => Effect.void,
     })
   })
 }

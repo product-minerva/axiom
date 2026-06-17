@@ -468,6 +468,49 @@ export namespace Compaction {
   export type Ended = typeof Ended.Type
 }
 
+export namespace MemoryReview {
+  export const Updated = EventV2.define({
+    type: "memory.review.updated",
+    ...options,
+    schema: {
+      ...Base,
+      pending: Schema.Number,
+      promoted: Schema.Number,
+    },
+  })
+  export type Updated = typeof Updated.Type
+}
+
+export namespace Maintenance {
+  export const Phase = Schema.Union([
+    Schema.Literal("project-context"),
+    Schema.Literal("project-memory"),
+    Schema.Literal("project-memory-reconcile"),
+  ])
+  export type Phase = typeof Phase.Type
+
+  export const Started = EventV2.define({
+    type: "session.next.maintenance.started",
+    ...options,
+    schema: {
+      ...Base,
+      phase: Phase,
+      label: Schema.String,
+    },
+  })
+  export type Started = typeof Started.Type
+
+  export const Completed = EventV2.define({
+    type: "session.next.maintenance.completed",
+    ...options,
+    schema: {
+      ...Base,
+      phase: Phase,
+    },
+  })
+  export type Completed = typeof Completed.Type
+}
+
 const DurableDefinitions = [
   AgentSwitched,
   ModelSwitched,
@@ -496,6 +539,9 @@ const DurableDefinitions = [
   Retried,
   Compaction.Started,
   Compaction.Ended,
+  Maintenance.Started,
+  Maintenance.Completed,
+  MemoryReview.Updated,
 ] as const
 const EphemeralDefinitions = [Text.Delta, Tool.Input.Delta, Reasoning.Delta, Compaction.Delta] as const
 

@@ -9,6 +9,7 @@ import { usePrompt } from "@/context/prompt"
 import { useSync } from "@/context/sync"
 import { getSessionHandoff, setSessionHandoff } from "@/pages/session/handoff"
 import { useSessionKey } from "@/pages/session/session-layout"
+import { SessionMemoryReviewDock } from "@/pages/session/composer/session-memory-review-dock"
 import { SessionPermissionDock } from "@/pages/session/composer/session-permission-dock"
 import { SessionQuestionDock } from "@/pages/session/composer/session-question-dock"
 import { SessionFollowupDock } from "@/pages/session/composer/session-followup-dock"
@@ -232,6 +233,25 @@ export function SessionComposerRegion(props: {
           {(request) => (
             <div>
               <SessionQuestionDock request={request} onSubmit={props.onResponseSubmit} />
+            </div>
+          )}
+        </Show>
+
+        <Show when={props.state.memoryReviewProposal()} keyed>
+          {(proposal) => (
+            <div>
+              <SessionMemoryReviewDock
+                proposal={proposal}
+                responding={props.state.memoryReviewResponding()}
+                onAccept={() => {
+                  props.onResponseSubmit()
+                  props.state.decideMemoryReview("accept")
+                }}
+                onReject={() => {
+                  props.onResponseSubmit()
+                  props.state.decideMemoryReview("reject")
+                }}
+              />
             </div>
           )}
         </Show>

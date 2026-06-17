@@ -12,6 +12,9 @@ import { ProviderTransform } from "@/provider/transform"
 import PROMPT_GENERATE from "./generate.txt"
 import PROMPT_COMPACTION from "./prompt/compaction.txt"
 import PROMPT_EXPLORE from "./prompt/explore.txt"
+import { PROJECT_CONTEXT_AGENT_PROMPT } from "@opencode-ai/core/agent-project/prompt"
+import { PROJECT_MEMORY_AGENT_PROMPT } from "@opencode-ai/core/agent-project/memory-prompt"
+import { editPermissions as memoryEditPermissions } from "@opencode-ai/core/agent-project/memory-permissions"
 import PROMPT_SUMMARY from "./prompt/summary.txt"
 import PROMPT_TITLE from "./prompt/title.txt"
 import { Permission } from "@/permission"
@@ -145,6 +148,9 @@ export const layer = Layer.effect(
               Permission.fromConfig({
                 question: "allow",
                 plan_enter: "allow",
+                edit: Object.fromEntries(
+                  memoryEditPermissions.map((rule) => [rule.resource, rule.effect]),
+                ),
               }),
               user,
             ),
@@ -244,6 +250,38 @@ export const layer = Layer.effect(
               user,
             ),
             prompt: PROMPT_TITLE,
+          },
+          "project-context": {
+            name: "project-context",
+            description: "Updates the project's curated front-page context after a session completes",
+            mode: "primary",
+            options: {},
+            native: true,
+            hidden: true,
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+              }),
+              user,
+            ),
+            prompt: PROJECT_CONTEXT_AGENT_PROMPT,
+          },
+          "project-memory": {
+            name: "project-memory",
+            description: "Proposes durable project memory after a session completes",
+            mode: "primary",
+            options: {},
+            native: true,
+            hidden: true,
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+              }),
+              user,
+            ),
+            prompt: PROJECT_MEMORY_AGENT_PROMPT,
           },
           summary: {
             name: "summary",

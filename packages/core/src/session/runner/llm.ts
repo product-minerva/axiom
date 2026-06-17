@@ -24,6 +24,11 @@ import { ToolRegistry } from "../../tool/registry"
 import { ToolOutputStore } from "../../tool-output-store"
 import { SessionContextEpoch } from "../context-epoch"
 import { SessionCompaction } from "../compaction"
+import { Catalog } from "../../catalog"
+import { FSUtil } from "../../fs-util"
+import { ProjectContextCurator } from "../../agent-project/curator"
+import { MemoryCurator } from "../../agent-project/memory-curator"
+import { MemoryReconcile } from "../../agent-project/memory-reconcile"
 import { SessionEvent } from "../event"
 import { SessionHistory } from "../history"
 import { SessionInput } from "../input"
@@ -74,6 +79,7 @@ import { toLLMMessages } from "./to-llm-message"
  * - Post-run maintenance
  *   - [ ] Settle final status and expose durable output events to replayable consumers.
  *   - [ ] Coalesce streamed deltas and add covering projected-history indexes.
+ *   - [x] Update project context front page after session drain settles.
  *   - [ ] Update title, summaries, compaction state, and cleanup in bounded background work.
  *
  * Use `llm.stream(request)` for each provider turn. Keep tool execution and continuation here.
@@ -103,6 +109,34 @@ export const layer = Layer.effect(
     const config = yield* Config.Service
     const db = (yield* Database.Service).db
     const compaction = SessionCompaction.make({ events, llm, config: yield* config.entries() })
+    const projectContext = ProjectContextCurator.make({
+      events,
+      llm,
+      store,
+      agents,
+      models,
+      catalog: yield* Catalog.Service,
+      fs: yield* FSUtil.Service,
+    })
+    const projectMemory = MemoryCurator.make({
+      events,
+      llm,
+      store,
+      agents,
+      models,
+      catalog: yield* Catalog.Service,
+      fs: yield* FSUtil.Service,
+    })
+    const memoryReconcile = MemoryReconcile.make({
+      events,
+      llm,
+      store,
+      agents,
+      models,
+      catalog: yield* Catalog.Service,
+      fs: yield* FSUtil.Service,
+      questions: yield* QuestionV2.Service,
+    })
     const getSession = Effect.fn("SessionRunner.getSession")(function* (sessionID: SessionSchema.ID) {
       const session = yield* store.get(sessionID)
       if (!session) return yield* Effect.die(`Session not found: ${sessionID}`)
@@ -393,6 +427,18 @@ export const layer = Layer.effect(
         openActivity = yield* SessionInput.hasPending(db, input.sessionID, "queue")
         promotion = openActivity ? "queue" : undefined
       }
+      yield* projectContext.maybeUpdate({
+        sessionID: input.sessionID,
+        worktree: location.project.directory,
+      }).pipe(Effect.catch((cause) => Effect.logWarning("project context curation failed", { cause })))
+      yield* projectMemory.maybeUpdate({
+        sessionID: input.sessionID,
+        worktree: location.project.directory,
+      }).pipe(Effect.catch((cause) => Effect.logWarning("project memory curation failed", { cause })))
+      yield* memoryReconcile.reconcilePending({
+        sessionID: input.sessionID,
+        worktree: location.project.directory,
+      }).pipe(Effect.catch((cause) => Effect.logWarning("project memory reconcile failed", { cause })))
     })
 
     return Service.of({

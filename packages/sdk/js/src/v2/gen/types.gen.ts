@@ -47,6 +47,9 @@ export type Event =
   | EventSessionNextCompactionStarted
   | EventSessionNextCompactionDelta
   | EventSessionNextCompactionEnded
+  | EventMemoryReviewUpdated
+  | EventSessionNextMaintenanceStarted
+  | EventSessionNextMaintenanceCompleted
   | EventMessagePartDelta
   | EventSessionDiff
   | EventSessionError
@@ -688,6 +691,7 @@ export type SessionStatus =
     }
   | {
       type: "busy"
+      label?: string
     }
 
 export type QuestionOption = {
@@ -1210,6 +1214,35 @@ export type GlobalEvent = {
       }
     | {
         id: string
+        type: "memory.review.updated"
+        properties: {
+          timestamp: number
+          sessionID: string
+          pending: number | "NaN" | "Infinity" | "-Infinity" | "Infinity" | "-Infinity" | "NaN"
+          promoted: number | "NaN" | "Infinity" | "-Infinity" | "Infinity" | "-Infinity" | "NaN"
+        }
+      }
+    | {
+        id: string
+        type: "session.next.maintenance.started"
+        properties: {
+          timestamp: number
+          sessionID: string
+          phase: "project-context" | "project-memory" | "project-memory-reconcile"
+          label: string
+        }
+      }
+    | {
+        id: string
+        type: "session.next.maintenance.completed"
+        properties: {
+          timestamp: number
+          sessionID: string
+          phase: "project-context" | "project-memory" | "project-memory-reconcile"
+        }
+      }
+    | {
+        id: string
         type: "message.part.delta"
         properties: {
           sessionID: string
@@ -1659,6 +1692,9 @@ export type GlobalEvent = {
     | SyncEventSessionNextRetried
     | SyncEventSessionNextCompactionStarted
     | SyncEventSessionNextCompactionEnded
+    | SyncEventMemoryReviewUpdated
+    | SyncEventSessionNextMaintenanceStarted
+    | SyncEventSessionNextMaintenanceCompleted
 }
 
 /**
@@ -3586,6 +3622,56 @@ export type SyncEventSessionNextCompactionEnded = {
   }
 }
 
+export type SyncEventMemoryReviewUpdated = {
+  type: "sync"
+  id: string
+  syncEvent: {
+    type: "memory.review.updated.1"
+    id: string
+    seq: number
+    aggregateID: string
+    data: {
+      timestamp: number
+      sessionID: string
+      pending: number | "NaN" | "Infinity" | "-Infinity" | "Infinity" | "-Infinity" | "NaN"
+      promoted: number | "NaN" | "Infinity" | "-Infinity" | "Infinity" | "-Infinity" | "NaN"
+    }
+  }
+}
+
+export type SyncEventSessionNextMaintenanceStarted = {
+  type: "sync"
+  id: string
+  syncEvent: {
+    type: "session.next.maintenance.started.1"
+    id: string
+    seq: number
+    aggregateID: string
+    data: {
+      timestamp: number
+      sessionID: string
+      phase: "project-context" | "project-memory" | "project-memory-reconcile"
+      label: string
+    }
+  }
+}
+
+export type SyncEventSessionNextMaintenanceCompleted = {
+  type: "sync"
+  id: string
+  syncEvent: {
+    type: "session.next.maintenance.completed.1"
+    id: string
+    seq: number
+    aggregateID: string
+    data: {
+      timestamp: number
+      sessionID: string
+      phase: "project-context" | "project-memory" | "project-memory-reconcile"
+    }
+  }
+}
+
 export type ConfigV2ReferenceGit = {
   repository: string
   branch?: string
@@ -4189,6 +4275,14 @@ export type QuestionV2Reply = {
   answers: Array<QuestionV2Answer>
 }
 
+export type MemoryPromotionInfo = {
+  id: string
+  fact: string
+  source: string
+  destination: string
+  status: "pending" | "accepted" | "rejected"
+}
+
 export type ReferenceLocalSource = {
   type: "local"
   path: string
@@ -4733,6 +4827,38 @@ export type EventSessionNextCompactionEnded = {
     reason: "auto" | "manual"
     text: string
     recent: string
+  }
+}
+
+export type EventMemoryReviewUpdated = {
+  id: string
+  type: "memory.review.updated"
+  properties: {
+    timestamp: number
+    sessionID: string
+    pending: number | "NaN" | "Infinity" | "-Infinity"
+    promoted: number | "NaN" | "Infinity" | "-Infinity"
+  }
+}
+
+export type EventSessionNextMaintenanceStarted = {
+  id: string
+  type: "session.next.maintenance.started"
+  properties: {
+    timestamp: number
+    sessionID: string
+    phase: "project-context" | "project-memory" | "project-memory-reconcile"
+    label: string
+  }
+}
+
+export type EventSessionNextMaintenanceCompleted = {
+  id: string
+  type: "session.next.maintenance.completed"
+  properties: {
+    timestamp: number
+    sessionID: string
+    phase: "project-context" | "project-memory" | "project-memory-reconcile"
   }
 }
 
@@ -11059,6 +11185,157 @@ export type V2SessionQuestionRejectResponses = {
 }
 
 export type V2SessionQuestionRejectResponse = V2SessionQuestionRejectResponses[keyof V2SessionQuestionRejectResponses]
+
+export type V2SessionMemoryReviewListData = {
+  body?: never
+  path: {
+    sessionID: string
+  }
+  query?: never
+  url: "/api/session/{sessionID}/memory/review"
+}
+
+export type V2SessionMemoryReviewListErrors = {
+  /**
+   * InvalidRequestError
+   */
+  400: InvalidRequestError
+  /**
+   * UnauthorizedError
+   */
+  401: UnauthorizedError
+  /**
+   * SessionNotFoundError
+   */
+  404: SessionNotFoundError
+}
+
+export type V2SessionMemoryReviewListError = V2SessionMemoryReviewListErrors[keyof V2SessionMemoryReviewListErrors]
+
+export type V2SessionMemoryReviewListResponses = {
+  /**
+   * Success
+   */
+  200: {
+    data: Array<MemoryPromotionInfo>
+  }
+}
+
+export type V2SessionMemoryReviewListResponse =
+  V2SessionMemoryReviewListResponses[keyof V2SessionMemoryReviewListResponses]
+
+export type V2SessionMemoryReviewAcceptData = {
+  body?: never
+  path: {
+    sessionID: string
+    proposalID: string
+  }
+  query?: never
+  url: "/api/session/{sessionID}/memory/review/{proposalID}/accept"
+}
+
+export type V2SessionMemoryReviewAcceptErrors = {
+  /**
+   * InvalidRequestError
+   */
+  400: InvalidRequestError
+  /**
+   * UnauthorizedError
+   */
+  401: UnauthorizedError
+  /**
+   * SessionNotFoundError
+   */
+  404: SessionNotFoundError
+}
+
+export type V2SessionMemoryReviewAcceptError =
+  V2SessionMemoryReviewAcceptErrors[keyof V2SessionMemoryReviewAcceptErrors]
+
+export type V2SessionMemoryReviewAcceptResponses = {
+  /**
+   * <No Content>
+   */
+  204: void
+}
+
+export type V2SessionMemoryReviewAcceptResponse =
+  V2SessionMemoryReviewAcceptResponses[keyof V2SessionMemoryReviewAcceptResponses]
+
+export type V2SessionMemoryReviewRejectData = {
+  body?: never
+  path: {
+    sessionID: string
+    proposalID: string
+  }
+  query?: never
+  url: "/api/session/{sessionID}/memory/review/{proposalID}/reject"
+}
+
+export type V2SessionMemoryReviewRejectErrors = {
+  /**
+   * InvalidRequestError
+   */
+  400: InvalidRequestError
+  /**
+   * UnauthorizedError
+   */
+  401: UnauthorizedError
+  /**
+   * SessionNotFoundError
+   */
+  404: SessionNotFoundError
+}
+
+export type V2SessionMemoryReviewRejectError =
+  V2SessionMemoryReviewRejectErrors[keyof V2SessionMemoryReviewRejectErrors]
+
+export type V2SessionMemoryReviewRejectResponses = {
+  /**
+   * <No Content>
+   */
+  204: void
+}
+
+export type V2SessionMemoryReviewRejectResponse =
+  V2SessionMemoryReviewRejectResponses[keyof V2SessionMemoryReviewRejectResponses]
+
+export type V2SessionMemoryReviewAcceptAllData = {
+  body?: never
+  path: {
+    sessionID: string
+  }
+  query?: never
+  url: "/api/session/{sessionID}/memory/review/accept-all"
+}
+
+export type V2SessionMemoryReviewAcceptAllErrors = {
+  /**
+   * InvalidRequestError
+   */
+  400: InvalidRequestError
+  /**
+   * UnauthorizedError
+   */
+  401: UnauthorizedError
+  /**
+   * SessionNotFoundError
+   */
+  404: SessionNotFoundError
+}
+
+export type V2SessionMemoryReviewAcceptAllError =
+  V2SessionMemoryReviewAcceptAllErrors[keyof V2SessionMemoryReviewAcceptAllErrors]
+
+export type V2SessionMemoryReviewAcceptAllResponses = {
+  /**
+   * <No Content>
+   */
+  204: void
+}
+
+export type V2SessionMemoryReviewAcceptAllResponse =
+  V2SessionMemoryReviewAcceptAllResponses[keyof V2SessionMemoryReviewAcceptAllResponses]
 
 export type V2ReferenceListData = {
   body?: never

@@ -3,6 +3,8 @@ export * from "./session/schema"
 
 import { Cause, DateTime, Effect, Layer, Schema, Context, Stream } from "effect"
 import { and, asc, desc, eq, gt, like, lt, or, type SQL } from "drizzle-orm"
+import { AgentProject } from "./agent-project/scaffold"
+import { FSUtil } from "./fs-util"
 import { ProjectV2 } from "./project"
 import { WorkspaceV2 } from "./workspace"
 import { ModelV2 } from "./model"
@@ -249,6 +251,7 @@ export const layer = Layer.effect(
             }),
           )
         if (projected.type === "existing") return projected.session
+        yield* AgentProject.ensureForCreated({ info, worktree: project.directory }).pipe(Effect.ignore)
         // TODO: Restore recorded sessions onto replacement synchronized workspaces in a future API slice.
         return yield* result.get(sessionID).pipe(Effect.orDie)
       }),
@@ -431,6 +434,7 @@ export const defaultLayer = layer.pipe(
   Layer.provide(SessionProjector.defaultLayer),
   Layer.provide(EventV2.defaultLayer),
   Layer.provide(Database.defaultLayer),
+  Layer.provide(FSUtil.defaultLayer),
   Layer.provide(ProjectV2.defaultLayer),
   Layer.orDie,
 )

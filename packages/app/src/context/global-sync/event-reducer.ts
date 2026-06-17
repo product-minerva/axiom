@@ -74,6 +74,7 @@ export function cleanupDroppedSessionCaches(
     ...Object.keys(store.todo),
     ...Object.keys(store.permission),
     ...Object.keys(store.question),
+    ...Object.keys(store.memory_review),
     ...Object.keys(store.session_status),
     ...Object.values(store.part)
       .map((parts) => parts?.find((part) => !!part?.sessionID)?.sessionID)
@@ -97,6 +98,7 @@ export function applyDirectoryEvent(input: {
   push: (directory: string) => void
   directory: string
   loadLsp: () => void
+  loadMemoryReview?: (sessionID: string) => void
   vcsCache?: VcsCache
   setSessionTodo?: (sessionID: string, todos: Todo[] | undefined) => void
   retainedLimit?: number
@@ -339,6 +341,7 @@ export function applyDirectoryEvent(input: {
       )
       break
     }
+    case "question.v2.asked":
     case "question.asked": {
       const question = event.properties as QuestionRequest
       const questions = input.store.question[question.sessionID]
@@ -360,6 +363,8 @@ export function applyDirectoryEvent(input: {
       )
       break
     }
+    case "question.v2.replied":
+    case "question.v2.rejected":
     case "question.replied":
     case "question.rejected": {
       const props = event.properties as { sessionID: string; requestID: string }
@@ -374,6 +379,15 @@ export function applyDirectoryEvent(input: {
           draft.splice(result.index, 1)
         }),
       )
+      break
+    }
+    case "memory.review.updated": {
+      const props = event.properties as { sessionID: string; pending: number }
+      if (props.pending === 0) {
+        input.setStore("memory_review", props.sessionID, [])
+        break
+      }
+      input.loadMemoryReview?.(props.sessionID)
       break
     }
     case "lsp.updated": {

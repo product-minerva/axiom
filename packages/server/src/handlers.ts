@@ -18,6 +18,7 @@ import { AgentHandler } from "./handlers/agent"
 import { HealthHandler } from "./handlers/health"
 import { PtyHandler } from "./handlers/pty"
 import { QuestionHandler } from "./handlers/question"
+import { MemoryReviewHandler } from "./handlers/memory-review"
 import { ReferenceHandler } from "./handlers/reference"
 import * as SessionExecutionLocal from "@opencode-ai/core/session/execution/local"
 import { LocationHandler } from "./handlers/location"
@@ -43,6 +44,7 @@ export const handlers = Layer.mergeAll(
   EventHandler,
   PtyHandler,
   QuestionHandler,
+  MemoryReviewHandler,
   ReferenceHandler,
   ProjectCopyHandler,
 ).pipe(

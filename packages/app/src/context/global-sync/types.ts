@@ -9,6 +9,7 @@ import type {
   Path,
   PermissionRequest,
   QuestionRequest,
+  MemoryPromotionInfo,
   Session,
   SessionStatus,
   SnapshotFileDiff,
@@ -58,6 +59,9 @@ export type State = {
   }
   question: {
     [sessionID: string]: QuestionRequest[]
+  }
+  memory_review: {
+    [sessionID: string]: MemoryPromotionInfo[]
   }
   mcp_ready: boolean
   mcp: {

@@ -12,8 +12,10 @@ import { Database } from "@opencode-ai/core/database/database"
 import { makeRuntime } from "@opencode-ai/core/effect/runtime"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { EventV2 } from "@opencode-ai/core/event"
-import { SessionV2 } from "@opencode-ai/core/session"
+import { AgentProject } from "@opencode-ai/core/agent-project/scaffold"
+import { AbsolutePath } from "@opencode-ai/core/schema"
 import { SessionExecution } from "@opencode-ai/core/session/execution"
+import { SessionV2 } from "@opencode-ai/core/session"
 
 import { NotFoundError } from "@/storage/storage"
 import { eq } from "drizzle-orm"
@@ -575,6 +577,11 @@ export const layer: Layer.Layer<
       yield* Effect.logInfo("created", result)
 
       yield* events.publish(SessionV1.Event.Created, { sessionID: result.id, info: result })
+
+      yield* AgentProject.ensureForCreated({
+        info: result,
+        worktree: AbsolutePath.make(ctx.worktree),
+      }).pipe(Effect.ignore)
 
       return result
     })

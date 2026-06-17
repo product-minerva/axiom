@@ -66,6 +66,7 @@ import { useEpilogue } from "../../context/epilogue"
 import { normalizePath } from "../../util/path"
 import { PermissionPrompt } from "./permission"
 import { QuestionPrompt } from "./question"
+import { MemoryReviewPrompt } from "./memory-review"
 import { DialogExportOptions } from "../../ui/dialog-export-options"
 import * as Model from "../../util/model"
 import { formatTranscript } from "../../util/transcript"
@@ -232,8 +233,20 @@ export function Session() {
     if (session()?.parentID) return []
     return children().flatMap((x) => sync.data.question[x.id] ?? [])
   })
-  const visible = createMemo(() => !session()?.parentID && permissions().length === 0 && questions().length === 0)
-  const disabled = createMemo(() => permissions().length > 0 || questions().length > 0)
+  const memoryReviews = createMemo(() => {
+    if (session()?.parentID) return []
+    return children().flatMap((x) => sync.data.memory_review[x.id] ?? []).filter((item) => item.status === "pending")
+  })
+  const visible = createMemo(
+    () =>
+      !session()?.parentID &&
+      permissions().length === 0 &&
+      questions().length === 0 &&
+      memoryReviews().length === 0,
+  )
+  const disabled = createMemo(
+    () => permissions().length > 0 || questions().length > 0 || memoryReviews().length > 0,
+  )
 
   const pending = createMemo(() => {
     const completed = messages().findLast((x) => x.role === "assistant" && x.time.completed)?.id
@@ -1291,6 +1304,13 @@ export function Session() {
                   <QuestionPrompt
                     request={questions()[0]}
                     directory={sync.session.get(questions()[0].sessionID)?.directory}
+                  />
+                </Show>
+                <Show when={permissions().length === 0 && questions().length === 0 && memoryReviews().length > 0}>
+                  <MemoryReviewPrompt
+                    proposal={memoryReviews()[0]}
+                    sessionID={route.sessionID}
+                    directory={sync.session.get(route.sessionID)?.directory}
                   />
                 </Show>
                 <Show when={session()?.parentID}>

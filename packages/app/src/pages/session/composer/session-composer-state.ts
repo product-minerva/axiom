@@ -1,6 +1,6 @@
 import { createEffect, createMemo, on, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
-import type { PermissionRequest, QuestionRequest, Todo } from "@opencode-ai/sdk/v2"
+import type { MemoryPromotionInfo, PermissionRequest, QuestionRequest, Todo } from "@opencode-ai/sdk/v2"
 import { useParams } from "@solidjs/router"
 import { showToast } from "@/utils/toast"
 import { useServerSync } from "@/context/server-sync"
@@ -8,7 +8,7 @@ import { useLanguage } from "@/context/language"
 import { usePermission } from "@/context/permission"
 import { useSDK } from "@/context/sdk"
 import { useSync } from "@/context/sync"
-import { sessionPermissionRequest, sessionQuestionRequest } from "./session-request-tree"
+import { sessionMemoryReviewRequest, sessionPermissionRequest, sessionQuestionRequest } from "./session-request-tree"
 
 export const todoState = (input: {
   count: number
@@ -41,10 +41,14 @@ export function createSessionComposerState(options?: { closeMs?: number | (() =>
     })
   })
 
+  const memoryReviewProposal = createMemo((): MemoryPromotionInfo | undefined => {
+    return sessionMemoryReviewRequest(sync().data.session, sync().data.memory_review, params.id)
+  })
+
   const blocked = createMemo(() => {
     const id = params.id
     if (!id) return false
-    return !!permissionRequest() || !!questionRequest()
+    return !!permissionRequest() || !!questionRequest() || !!memoryReviewProposal()
   })
 
   const todos = createMemo((): Todo[] => {
@@ -72,6 +76,12 @@ export function createSessionComposerState(options?: { closeMs?: number | (() =>
     return store.responding === perm.id
   })
 
+  const memoryReviewResponding = createMemo(() => {
+    const proposal = memoryReviewProposal()
+    if (!proposal) return false
+    return store.responding === proposal.id
+  })
+
   const decide = (response: "once" | "always" | "reject") => {
     const perm = permissionRequest()
     if (!perm) return
@@ -86,6 +96,30 @@ export function createSessionComposerState(options?: { closeMs?: number | (() =>
       })
       .finally(() => {
         setStore("responding", (id) => (id === perm.id ? undefined : id))
+      })
+  }
+
+  const decideMemoryReview = (response: "accept" | "reject") => {
+    const proposal = memoryReviewProposal()
+    const id = params.id
+    if (!proposal || !id) return
+    if (store.responding === proposal.id) return
+    setStore("responding", proposal.id)
+    const request =
+      response === "accept"
+        ? sdk().client.v2.session.memory.review.accept({ sessionID: id, proposalID: proposal.id })
+        : sdk().client.v2.session.memory.review.reject({ sessionID: id, proposalID: proposal.id })
+    request
+      .catch((err: unknown) => {
+        const description = err instanceof Error ? err.message : String(err)
+        showToast({ title: language.t("common.requestFailed"), description })
+      })
+      .finally(() => {
+        setStore("responding", (current) => (current === proposal.id ? undefined : current))
+        void sdk()
+          .client.v2.session.memory.review.list({ sessionID: id })
+          .then((result) => sync().set("memory_review", id, result.data?.data ?? []))
+          .catch(() => undefined)
       })
   }
 
@@ -179,8 +213,11 @@ export function createSessionComposerState(options?: { closeMs?: number | (() =>
     blocked,
     questionRequest,
     permissionRequest,
+    memoryReviewProposal,
     permissionResponding,
+    memoryReviewResponding,
     decide,
+    decideMemoryReview,
     todos,
     dock: () => store.dock,
     closing: () => store.closing,

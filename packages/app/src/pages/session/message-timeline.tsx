@@ -326,6 +326,13 @@ export function MessageTimeline(props: {
     if (!id) return idle
     return sync().data.session_status[id] ?? idle
   })
+  const busyLabel = createMemo((): string | undefined => {
+    const status = sessionStatus()
+    if (status.type !== "busy" || !("label" in status)) return
+    const label = (status as { label?: string }).label
+    if (typeof label !== "string" || label.length === 0) return
+    return label
+  })
   const working = createMemo(() => sessionStatus().type !== "idle")
   const tint = createMemo(() => messageAgentColor(sessionMessages(), sync().data.agent))
 
@@ -1341,19 +1348,26 @@ export function MessageTimeline(props: {
                     </span>
                   </Show>
                   <div
-                    class="shrink-0 flex items-center justify-center overflow-hidden transition-[width,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    class="shrink-0 flex items-center overflow-hidden transition-[width,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    classList={{ "justify-center": !busyLabel() }}
                     style={{
-                      width: working() ? "16px" : "0px",
+                      width: working() ? (busyLabel() ? "auto" : "16px") : "0px",
+                      "max-width": working() && busyLabel() ? "12rem" : undefined,
                       "margin-right": working() ? "8px" : "0px",
                     }}
-                    aria-hidden="true"
+                    aria-hidden={busyLabel() ? undefined : true}
                   >
                     <Show when={workingStatus() !== "hidden"}>
                       <div
-                        class="transition-opacity duration-200 ease-out"
+                        class="flex items-center gap-2 transition-opacity duration-200 ease-out"
                         classList={{ "opacity-0": workingStatus() === "hiding" }}
                       >
-                        <Spinner class="size-4" style={{ color: tint() ?? "var(--icon-interactive-base)" }} />
+                        <Spinner class="size-4 shrink-0" style={{ color: tint() ?? "var(--icon-interactive-base)" }} />
+                        <Show when={busyLabel()}>
+                          <span data-slot="session-busy-label" class="text-12-regular text-text-weak truncate">
+                            {busyLabel()}
+                          </span>
+                        </Show>
                       </div>
                     </Show>
                   </div>

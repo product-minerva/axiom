@@ -101,6 +101,7 @@ export class LocationServiceMap extends LayerMap.Service<LocationServiceMap>()("
       Layer.provide(model),
       Layer.provide(skillGuidance),
       Layer.provide(referenceGuidance),
+      Layer.provide(questions),
     )
 
     // Kick off a background project copy refresh to update locations now that we

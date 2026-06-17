@@ -409,6 +409,15 @@ export function createServerSyncContextInner(serverSDK: ServerSDK) {
       loadLsp: () => {
         void queryClient.fetchQuery(queryOptionsApi.lsp(key))
       },
+      loadMemoryReview: (sessionID) => {
+        void retry(() =>
+          sdkFor(directory)
+            .v2.session.memory.review.list({ sessionID })
+            .then((result) => {
+              setStore("memory_review", sessionID, result.data?.data ?? [])
+            }),
+        ).catch(() => undefined)
+      },
     })
   })
 

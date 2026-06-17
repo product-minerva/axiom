@@ -221,6 +221,7 @@ export function createChildStoreManager(input: {
             todo: {},
             permission: {},
             question: {},
+            memory_review: {},
             get mcp_ready() {
               return !mcpQuery.isLoading
             },

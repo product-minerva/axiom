@@ -9,6 +9,7 @@ import type {
   Command,
   PermissionRequest,
   QuestionRequest,
+  MemoryPromotionInfo,
   LspStatus,
   McpStatus,
   McpResource,
@@ -74,6 +75,9 @@ export const {
       question: {
         [sessionID: string]: QuestionRequest[]
       }
+      memory_review: {
+        [sessionID: string]: MemoryPromotionInfo[]
+      }
       config: Config
       session: Session[]
       session_status: {
@@ -113,6 +117,7 @@ export const {
       agent: [],
       permission: {},
       question: {},
+      memory_review: {},
       command: [],
       provider: [],
       provider_default: {},
@@ -201,6 +206,8 @@ export const {
           break
         }
 
+        case "question.v2.replied":
+        case "question.v2.rejected":
         case "question.replied":
         case "question.rejected": {
           const requests = store.question[event.properties.sessionID]
@@ -217,6 +224,7 @@ export const {
           break
         }
 
+        case "question.v2.asked":
         case "question.asked": {
           const request = event.properties
           const requests = store.question[request.sessionID]
@@ -236,6 +244,19 @@ export const {
               draft.splice(match.index, 0, request)
             }),
           )
+          break
+        }
+
+        case "memory.review.updated": {
+          const props = event.properties as { sessionID: string; pending: number }
+          if (props.pending === 0) {
+            setStore("memory_review", props.sessionID, [])
+            break
+          }
+          void sdk.client.v2.session.memory.review
+            .list({ sessionID: props.sessionID })
+            .then((result) => setStore("memory_review", props.sessionID, result.data?.data ?? []))
+            .catch(() => undefined)
           break
         }
 
@@ -572,6 +593,10 @@ export const {
               sdk.client.session.todo({ sessionID }),
               sdk.client.session.diff({ sessionID }),
             ])
+            const memoryReview = await sdk.client.v2.session.memory.review
+              .list({ sessionID })
+              .then((x) => x.data?.data ?? [])
+              .catch(() => [])
             setStore(
               produce((draft) => {
                 const match = search(draft.session, sessionID, (s) => s.id)
@@ -622,6 +647,7 @@ export const {
                 for (const message of removed) delete draft.part[message.id]
                 draft.message[sessionID] = visible
                 draft.session_diff[sessionID] = diff.data ?? []
+                draft.memory_review[sessionID] = memoryReview
               }),
             )
             fullSyncedSessions.add(sessionID)

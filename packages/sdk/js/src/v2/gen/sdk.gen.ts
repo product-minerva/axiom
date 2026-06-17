@@ -337,6 +337,14 @@ import type {
   V2SessionGetResponses,
   V2SessionListErrors,
   V2SessionListResponses,
+  V2SessionMemoryReviewAcceptAllErrors,
+  V2SessionMemoryReviewAcceptAllResponses,
+  V2SessionMemoryReviewAcceptErrors,
+  V2SessionMemoryReviewAcceptResponses,
+  V2SessionMemoryReviewListErrors,
+  V2SessionMemoryReviewListResponses,
+  V2SessionMemoryReviewRejectErrors,
+  V2SessionMemoryReviewRejectResponses,
   V2SessionMessagesErrors,
   V2SessionMessagesResponses,
   V2SessionPermissionListErrors,
@@ -5189,6 +5197,121 @@ export class Question2 extends HeyApiClient {
   }
 }
 
+export class Review extends HeyApiClient {
+  /**
+   * List pending memory review proposals
+   */
+  public list<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionID: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "sessionID" }] }])
+    return (options?.client ?? this.client).get<
+      V2SessionMemoryReviewListResponses,
+      V2SessionMemoryReviewListErrors,
+      ThrowOnError
+    >({
+      url: "/api/session/{sessionID}/memory/review",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Accept a memory review proposal
+   */
+  public accept<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionID: string
+      proposalID: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "sessionID" },
+            { in: "path", key: "proposalID" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<
+      V2SessionMemoryReviewAcceptResponses,
+      V2SessionMemoryReviewAcceptErrors,
+      ThrowOnError
+    >({
+      url: "/api/session/{sessionID}/memory/review/{proposalID}/accept",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Reject a memory review proposal
+   */
+  public reject<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionID: string
+      proposalID: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "sessionID" },
+            { in: "path", key: "proposalID" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<
+      V2SessionMemoryReviewRejectResponses,
+      V2SessionMemoryReviewRejectErrors,
+      ThrowOnError
+    >({
+      url: "/api/session/{sessionID}/memory/review/{proposalID}/reject",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Accept all pending memory review proposals
+   */
+  public acceptAll<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionID: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "sessionID" }] }])
+    return (options?.client ?? this.client).post<
+      V2SessionMemoryReviewAcceptAllResponses,
+      V2SessionMemoryReviewAcceptAllErrors,
+      ThrowOnError
+    >({
+      url: "/api/session/{sessionID}/memory/review/accept-all",
+      ...options,
+      ...params,
+    })
+  }
+}
+
+export class Memory extends HeyApiClient {
+  private _review?: Review
+  get review(): Review {
+    return (this._review ??= new Review({ client: this.client }))
+  }
+}
+
 export class Session3 extends HeyApiClient {
   /**
    * List sessions
@@ -5434,6 +5557,11 @@ export class Session3 extends HeyApiClient {
   private _question?: Question2
   get question(): Question2 {
     return (this._question ??= new Question2({ client: this.client }))
+  }
+
+  private _memory?: Memory
+  get memory(): Memory {
+    return (this._memory ??= new Memory({ client: this.client }))
   }
 }
 

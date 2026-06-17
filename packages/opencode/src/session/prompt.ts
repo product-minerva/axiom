@@ -33,6 +33,9 @@ import { NamedError } from "@opencode-ai/core/util/error"
 import { SessionProcessor } from "./processor"
 import { Tool } from "@/tool/tool"
 import { Permission } from "@/permission"
+import { SessionMaintenanceStatus } from "@/session/maintenance-status"
+import { SessionProjectContext } from "@/session/project-context"
+import { SessionProjectMemory } from "@/session/project-memory"
 import { SessionStatus } from "./status"
 import { LLM } from "./llm"
 import { Shell } from "@opencode-ai/core/shell"
@@ -119,6 +122,8 @@ export const layer = Layer.effect(
     const state = yield* SessionRunState.Service
     const revert = yield* SessionRevert.Service
     const summary = yield* SessionSummary.Service
+    const projectContext = yield* SessionProjectContext.Service
+    const projectMemory = yield* SessionProjectMemory.Service
     const sys = yield* SystemPrompt.Service
     const llm = yield* LLM.Service
     const events = yield* EventV2Bridge.Service
@@ -1396,6 +1401,14 @@ export const layer = Layer.effect(
           continue
         }
 
+        const history = yield* MessageV2.filterCompactedEffect(sessionID).pipe(
+          Effect.provideService(Database.Service, database),
+        )
+        const current = yield* sessions.get(sessionID).pipe(Effect.orDie)
+        yield* projectContext.maybeUpdate({ sessionID, session: current, history })
+        yield* projectMemory.maybeUpdate({ sessionID, session: current, history })
+        yield* projectMemory.reconcilePending({ sessionID, session: current, history })
+
         yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
         return yield* lastAssistant(sessionID)
       },
@@ -1710,6 +1723,9 @@ export const node = LayerNode.make(layer, [
   CrossSpawnSpawner.node,
   Instruction.node,
   SessionRunState.node,
+  SessionMaintenanceStatus.node,
+  SessionProjectContext.node,
+  SessionProjectMemory.node,
   SessionRevert.node,
   SessionSummary.node,
   SystemPrompt.node,
