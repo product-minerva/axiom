@@ -120,18 +120,17 @@ export const applyCaptureAppend = Effect.fn("MemoryCurator.applyCaptureAppend")(
     })
     return false
   }
-  const section = CAPTURED_UPDATES_SECTION
-  const base = input.review.includes(section) ? input.review.trimEnd() : `${input.review.trimEnd()}\n\n${section}`
-  const appended = `${base}\n\n${accepted
-    .map((update) =>
+  const appended = appendCapturedUpdates(
+    input.review,
+    accepted.map((update) =>
       MemoryPromotion.serializeCapturedUpdate({
         id: update.id,
         summary: update.summary,
         evidence: update.evidence,
         hints: update.hints,
       }),
-    )
-    .join("\n\n")}\n`
+    ),
+  )
   if (appended.length > MAX_OUTPUT_CHARS * 4) {
     yield* Effect.logWarning("project memory curation produced too much review content", {
       sessionID: input.sessionID,
@@ -361,4 +360,22 @@ export const make = (dependencies: Dependencies) => {
   })
 
   return { maybeUpdate }
+}
+
+export const appendCapturedUpdates = (review: string, blocks: string[]) => {
+  const updates = blocks.join("\n\n")
+  if (!updates) return review.trimEnd()
+
+  if (review.includes(PROPOSED_MEMORY_SECTION)) {
+    const index = review.indexOf(PROPOSED_MEMORY_SECTION)
+    const before = review.slice(0, index).trimEnd()
+    const after = review.slice(index).trimStart()
+    return `${before}\n\n${updates}\n\n${after}\n`
+  }
+
+  if (review.includes(CAPTURED_UPDATES_SECTION)) {
+    return `${review.trimEnd()}\n\n${updates}\n`
+  }
+
+  return `${review.trimEnd()}\n\n${CAPTURED_UPDATES_SECTION}\n\n${updates}\n\n${PROPOSED_MEMORY_SECTION}\n`
 }

@@ -17,6 +17,8 @@ Current state only: at most 8 bullets, one per topic. Replace superseded facts i
 - \`.agent/memory/pitfalls.md\` — mistakes to avoid repeating
 - \`.agent/memory/glossary.md\` — project-specific terms
 - \`.agent/memory/review.md\` — memory inbox (proposals pending user acceptance)
-- \`.agent/tasks/\` — active, backlog, completed
+- \`.agent/tasks/active.md\` — current goal and resume surface
+- \`.agent/tasks/backlog.md\` — discovered but not-started work
+- \`.agent/tasks/completed/\` — archived task summaries
 - \`.agent/sessions/checkpoints/\` — session checkpoints
 `

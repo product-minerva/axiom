@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { Effect, Layer } from "effect"
 import { MemoryCurator } from "@opencode-ai/core/agent-project/memory-curator"
+import { MemoryPromotion } from "@opencode-ai/core/agent-project/memory-promotion"
 import { REVIEW_TEMPLATE } from "@opencode-ai/core/agent-project/memory-template"
 import { FSUtil } from "@opencode-ai/core/fs-util"
 import { ProjectMemory } from "@opencode-ai/core/project-memory"
@@ -89,6 +90,8 @@ describe("MemoryCurator", () => {
           expect(content).toContain("Run integration tests with OPENCODE_TEST=1.")
           expect(content).toContain("Evidence:")
           expect(content).toContain("## Captured updates")
+          expect(MemoryPromotion.pendingReviewCount(content)).toBe(1)
+          expect(content.indexOf("Update:")).toBeLessThan(content.indexOf("## Proposed memory"))
         }),
       ),
     ),
@@ -119,4 +122,9 @@ describe("MemoryCurator", () => {
       ),
     ),
   )
+
+  test("pendingCapturedUpdates reads updates appended after proposed memory section", () => {
+    const review = `${REVIEW_TEMPLATE}${captureOutput}`
+    expect(MemoryPromotion.pendingCapturedUpdates(review)).toHaveLength(1)
+  })
 })

@@ -8,6 +8,7 @@ import { AbsolutePath } from "../schema"
 import { SessionV1 } from "../v1/session"
 import { MEMORY_TEMPLATES, MEMORY_FILES, isMemoryFile, isScaffoldOnly } from "./memory-template"
 import { PROJECT_CONTEXT_TEMPLATE } from "./template"
+import { TASK_TEMPLATES, TASK_FILES, isTaskFile, isTaskScaffoldOnly } from "./task-template"
 
 const AGENT_DIR = ".agent"
 const PROJECT_CONTEXT_FILE = "project-context.md"
@@ -25,6 +26,7 @@ const DIRS = [
 const FILE_CONTENT: Record<string, string> = {
   [PROJECT_CONTEXT_FILE]: PROJECT_CONTEXT_TEMPLATE,
   ...MEMORY_TEMPLATES,
+  ...TASK_TEMPLATES,
 }
 
 const FILES = [
@@ -44,12 +46,14 @@ const FILES = [
 function templateFor(file: string) {
   if (file === PROJECT_CONTEXT_FILE) return PROJECT_CONTEXT_TEMPLATE
   if (isMemoryFile(file)) return MEMORY_TEMPLATES[file]
+  if (isTaskFile(file)) return TASK_TEMPLATES[file]
   return ""
 }
 
 function needsBackfill(file: string, content: string) {
   if (file === PROJECT_CONTEXT_FILE) return content.trim().length === 0
   if (isMemoryFile(file)) return isScaffoldOnly(file, content) || content.trim().length === 0
+  if (isTaskFile(file)) return isTaskScaffoldOnly(file, content) || content.trim().length === 0
   return false
 }
 

@@ -15,6 +15,7 @@ import { SessionSchema } from "@opencode-ai/core/session/schema"
 import { Agent } from "@/agent/agent"
 import { Provider } from "@/provider/provider"
 import { LLM } from "@/session/llm"
+import { SessionProjectCuratorLog } from "@/session/project-curator-log"
 import { Session } from "./session"
 import { SessionID } from "./schema"
 import { LLMEvent } from "@opencode-ai/llm"
@@ -47,7 +48,7 @@ export const layer = Layer.effect(
       history: readonly SessionV1.WithParts[]
     }) {
       if (input.session.parentID) {
-        yield* Effect.logInfo("project context curation skipped", {
+        yield* SessionProjectCuratorLog.info("project context curation skipped", {
           sessionID: input.sessionID,
           reason: "child-session",
         })
@@ -55,7 +56,7 @@ export const layer = Layer.effect(
       }
       const conversation = ProjectContextCurator.serializeV1(input.history)
       if (!conversation.trim()) {
-        yield* Effect.logInfo("project context curation skipped", {
+        yield* SessionProjectCuratorLog.info("project context curation skipped", {
           sessionID: input.sessionID,
           reason: "empty-conversation",
           messages: input.history.length,
@@ -71,7 +72,10 @@ export const layer = Layer.effect(
       const current = ProjectContextCurator.normalizeCurrent(yield* fs.readFileStringSafe(target).pipe(Effect.orDie))
       const agentsMd = yield* fs.readFileStringSafe(path.join(FSUtil.resolve(worktree), "AGENTS.md")).pipe(Effect.orDie)
 
-      yield* Effect.logInfo("project context curation starting", { sessionID: input.sessionID })
+      yield* SessionProjectCuratorLog.info("project context curation starting", {
+        sessionID: input.sessionID,
+        worktree: FSUtil.resolve(worktree),
+      })
       yield* events.publish(SessionEvent.Maintenance.Started, {
         sessionID: input.sessionID,
         timestamp: yield* DateTime.now,
@@ -82,7 +86,7 @@ export const layer = Layer.effect(
       yield* Effect.gen(function* () {
         const ag = yield* agents.get("project-context")
         if (!ag) {
-          yield* Effect.logWarning("project context curation agent not found", { sessionID: input.sessionID })
+          yield* SessionProjectCuratorLog.warn("project context curation agent not found", { sessionID: input.sessionID })
           return
         }
 
@@ -134,8 +138,8 @@ export const layer = Layer.effect(
         }).pipe(
           Effect.tap((wrote) =>
             wrote
-              ? Effect.logInfo("project context curation wrote file", { sessionID: input.sessionID })
-              : Effect.logInfo("project context curation made no file change", {
+              ? SessionProjectCuratorLog.info("project context curation wrote file", { sessionID: input.sessionID })
+              : SessionProjectCuratorLog.info("project context curation made no file change", {
                   sessionID: input.sessionID,
                   outputLength: text.trim().length,
                 }),
@@ -143,7 +147,7 @@ export const layer = Layer.effect(
           Effect.orDie,
         )
       }).pipe(
-        Effect.catch((cause) => Effect.logWarning("project context curation failed", { cause })),
+        Effect.catch((cause) => SessionProjectCuratorLog.warn("project context curation failed", { cause })),
         Effect.ensuring(
           Effect.gen(function* () {
             yield* events.publish(SessionEvent.Maintenance.Completed, {

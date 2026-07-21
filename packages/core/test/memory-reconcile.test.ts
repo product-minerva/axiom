@@ -3,10 +3,11 @@ import { Effect, Layer } from "effect"
 import {
   buildReviewQuestion,
   isExplicitUserPreference,
+  processPromotion,
   processReview,
 } from "@opencode-ai/core/agent-project/memory-reconcile"
 import { MemoryPromotion } from "@opencode-ai/core/agent-project/memory-promotion"
-import { REVIEW_TEMPLATE, CONVENTIONS_TEMPLATE } from "@opencode-ai/core/agent-project/memory-template"
+import { REVIEW_TEMPLATE, CONVENTIONS_TEMPLATE, CAPTURED_UPDATES_SECTION, PROPOSED_MEMORY_SECTION } from "@opencode-ai/core/agent-project/memory-template"
 import { Database } from "@opencode-ai/core/database/database"
 import { EventV2 } from "@opencode-ai/core/event"
 import { FSUtil } from "@opencode-ai/core/fs-util"
@@ -178,6 +179,53 @@ describe("MemoryReconcile.processReview", () => {
           expect(conventions.trim()).toBe(CONVENTIONS_TEMPLATE.trim())
           const nextReview = yield* fs.readFileString(ProjectMemory.absolutePath(worktree, "memory/review.md"))
           expect(MemoryPromotion.pendingProposals(nextReview)).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+})
+
+describe("MemoryReconcile.processPromotion", () => {
+  it.live("falls back to promoteCaptured when plan has no ops", () =>
+    Effect.acquireRelease(
+      Effect.promise(() => tmpdir()),
+      (tmp) => Effect.promise(() => tmp[Symbol.asyncDispose]()),
+    ).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const worktree = AbsolutePath.make(tmp.path)
+          const layer = Layer.mergeAll(FSUtil.defaultLayer, events)
+          const fs = yield* FSUtil.Service.pipe(Effect.provide(layer))
+          const eventService = yield* EventV2.Service.pipe(Effect.provide(layer))
+          yield* fs.writeWithDirs(
+            ProjectMemory.absolutePath(worktree, "memory/conventions.md"),
+            CONVENTIONS_TEMPLATE,
+          )
+          const id = MemoryPromotion.createId()
+          const captured = MemoryPromotion.serializeCapturedUpdate({
+            id,
+            summary: "Run API tests from packages/api.",
+            evidence: "User stated preference in session.",
+            hints: "memory/conventions.md",
+          })
+          const review = REVIEW_TEMPLATE.replace(
+            `${CAPTURED_UPDATES_SECTION}\n\n${PROPOSED_MEMORY_SECTION}`,
+            `${CAPTURED_UPDATES_SECTION}\n\n${captured}\n\n${PROPOSED_MEMORY_SECTION}`,
+          )
+          yield* fs.writeWithDirs(ProjectMemory.absolutePath(worktree, "memory/review.md"), review)
+          yield* processPromotion({
+            sessionID: SessionSchema.ID.make("ses_test"),
+            worktree,
+            review,
+            plan: MemoryPromotion.PromotionPlan.make({ updateRefs: [], ops: [] }),
+            fs,
+            events: eventService,
+          }).pipe(Effect.provide(layer))
+
+          const conventions = yield* fs.readFileString(ProjectMemory.absolutePath(worktree, "memory/conventions.md"))
+          expect(conventions).toContain("Run API tests from packages/api.")
+          const nextReview = yield* fs.readFileString(ProjectMemory.absolutePath(worktree, "memory/review.md"))
+          expect(MemoryPromotion.pendingCapturedUpdates(nextReview)).toHaveLength(0)
         }),
       ),
     ),

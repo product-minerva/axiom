@@ -154,3 +154,38 @@ cd packages/api && bun test
     ),
   )
 })
+
+describe("MemoryPromotion.promoteCaptured", () => {
+  it.live("promotes captured update using hint destination", () =>
+    Effect.acquireRelease(
+      Effect.promise(() => tmpdir()),
+      (tmp) => Effect.promise(() => tmp[Symbol.asyncDispose]()),
+    ).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const worktree = AbsolutePath.make(tmp.path)
+          const layer = FSUtil.defaultLayer
+          const fs = yield* FSUtil.Service.pipe(Effect.provide(layer))
+          yield* fs.writeWithDirs(
+            ProjectMemory.absolutePath(worktree, "memory/conventions.md"),
+            CONVENTIONS_TEMPLATE,
+          )
+          const id = MemoryPromotion.createId()
+          yield* MemoryPromotion.promoteCaptured({
+            update: MemoryPromotion.CapturedUpdate.make({
+              id,
+              summary: "Run API tests from packages/api.",
+              evidence: "User stated preference in session.",
+              hints: "memory/conventions.md",
+              block: "",
+            }),
+            worktree,
+            fs,
+          }).pipe(Effect.provide(layer))
+          const conventions = yield* fs.readFileString(ProjectMemory.absolutePath(worktree, "memory/conventions.md"))
+          expect(conventions).toContain("Run API tests from packages/api.")
+        }),
+      ),
+    ),
+  )
+})

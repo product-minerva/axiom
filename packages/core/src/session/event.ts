@@ -486,6 +486,7 @@ export namespace Maintenance {
     Schema.Literal("project-context"),
     Schema.Literal("project-memory"),
     Schema.Literal("project-memory-reconcile"),
+    Schema.Literal("project-tasks"),
   ])
   export type Phase = typeof Phase.Type
 

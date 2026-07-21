@@ -235,7 +235,19 @@ export const processPromotion = Effect.fn("MemoryReconcile.processPromotion")(fu
 
   const unresolvedCaptured = captured.filter((update) => !resolved.has(update.id))
   if (unresolvedCaptured.length > 0) {
-    for (const update of unresolvedCaptured) resolved.add(update.id)
+    yield* Effect.logInfo("project memory promotion using captured-update fallback", {
+      sessionID: input.sessionID,
+      count: unresolvedCaptured.length,
+    })
+    for (const update of unresolvedCaptured) {
+      yield* MemoryPromotion.promoteCaptured({
+        update,
+        worktree: input.worktree,
+        fs: input.fs,
+      })
+      resolved.add(update.id)
+      promoted += 1
+    }
   }
 
   for (const proposal of legacy) {

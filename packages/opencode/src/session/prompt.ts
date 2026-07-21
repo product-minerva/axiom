@@ -36,6 +36,8 @@ import { Permission } from "@/permission"
 import { SessionMaintenanceStatus } from "@/session/maintenance-status"
 import { SessionProjectContext } from "@/session/project-context"
 import { SessionProjectMemory } from "@/session/project-memory"
+import { SessionProjectTasks } from "@/session/project-tasks"
+import { SessionProjectCuratorLog } from "@/session/project-curator-log"
 import { SessionStatus } from "./status"
 import { LLM } from "./llm"
 import { Shell } from "@opencode-ai/core/shell"
@@ -124,6 +126,7 @@ export const layer = Layer.effect(
     const summary = yield* SessionSummary.Service
     const projectContext = yield* SessionProjectContext.Service
     const projectMemory = yield* SessionProjectMemory.Service
+    const projectTasks = yield* SessionProjectTasks.Service
     const sys = yield* SystemPrompt.Service
     const llm = yield* LLM.Service
     const events = yield* EventV2Bridge.Service
@@ -1405,9 +1408,24 @@ export const layer = Layer.effect(
           Effect.provideService(Database.Service, database),
         )
         const current = yield* sessions.get(sessionID).pipe(Effect.orDie)
+        yield* SessionProjectCuratorLog.info("project curator loop starting", { sessionID })
         yield* projectContext.maybeUpdate({ sessionID, session: current, history })
+        yield* SessionProjectCuratorLog.info("project curator loop step finished", {
+          sessionID,
+          step: "project-context",
+        })
         yield* projectMemory.maybeUpdate({ sessionID, session: current, history })
+        yield* SessionProjectCuratorLog.info("project curator loop step finished", {
+          sessionID,
+          step: "project-memory-capture",
+        })
         yield* projectMemory.reconcilePending({ sessionID, session: current, history })
+        yield* SessionProjectCuratorLog.info("project curator loop step finished", {
+          sessionID,
+          step: "project-memory-reconcile",
+        })
+        yield* projectTasks.maybeUpdate({ sessionID, session: current, history })
+        yield* SessionProjectCuratorLog.info("project curator loop finished", { sessionID })
 
         yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
         return yield* lastAssistant(sessionID)
@@ -1726,6 +1744,7 @@ export const node = LayerNode.make(layer, [
   SessionMaintenanceStatus.node,
   SessionProjectContext.node,
   SessionProjectMemory.node,
+  SessionProjectTasks.node,
   SessionRevert.node,
   SessionSummary.node,
   SystemPrompt.node,

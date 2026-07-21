@@ -10,6 +10,7 @@ import {
   PHASE_LABEL,
 } from "@opencode-ai/core/agent-project/memory-reconcile"
 import { PROJECT_MEMORY_PROMOTION_PROMPT } from "@opencode-ai/core/agent-project/memory-promotion-prompt"
+import { PROJECT_MEMORY_AGENT_PROMPT } from "@opencode-ai/core/agent-project/memory-prompt"
 import { MemoryPromotion } from "@opencode-ai/core/agent-project/memory-promotion"
 import { ProjectContextCurator } from "@opencode-ai/core/agent-project/curator"
 import { AgentProject } from "@opencode-ai/core/agent-project/scaffold"
@@ -26,13 +27,13 @@ import { SessionSchema } from "@opencode-ai/core/session/schema"
 import { Agent } from "@/agent/agent"
 import { Provider } from "@/provider/provider"
 import { LLM } from "@/session/llm"
+import { SessionCuratorStream } from "@/session/curator-stream"
+import { SessionProjectCuratorLog } from "@/session/project-curator-log"
 import { Session } from "./session"
 import { SessionID } from "./schema"
 import { Question } from "@/question"
 import { QuestionV2 } from "@opencode-ai/core/question"
-import { LLMEvent } from "@opencode-ai/llm"
 import * as DateTime from "effect/DateTime"
-import * as Stream from "effect/Stream"
 import { Context, Effect, Layer } from "effect"
 
 export interface Interface {
@@ -88,7 +89,7 @@ export const layer = Layer.effect(
       history: readonly SessionV1.WithParts[]
     }) {
       if (input.session.parentID) {
-        yield* Effect.logInfo("project memory curation skipped", {
+        yield* SessionProjectCuratorLog.info("project memory curation skipped", {
           sessionID: input.sessionID,
           reason: "child-session",
         })
@@ -96,7 +97,7 @@ export const layer = Layer.effect(
       }
       const conversation = ProjectContextCurator.serializeV1(input.history)
       if (!conversation.trim()) {
-        yield* Effect.logInfo("project memory curation skipped", {
+        yield* SessionProjectCuratorLog.info("project memory curation skipped", {
           sessionID: input.sessionID,
           reason: "empty-conversation",
           messages: input.history.length,
@@ -137,7 +138,11 @@ export const layer = Layer.effect(
         conversationChars: conversation.length,
       })
 
-      yield* Effect.logInfo("project memory curation starting", { sessionID: input.sessionID })
+      yield* SessionProjectCuratorLog.info("project memory curation starting", {
+        sessionID: input.sessionID,
+        worktree: FSUtil.resolve(worktree),
+        reviewPending: MemoryPromotion.pendingReviewCount(review),
+      })
       yield* events.publish(SessionEvent.Maintenance.Started, {
         sessionID: input.sessionID,
         timestamp: yield* DateTime.now,
@@ -148,7 +153,7 @@ export const layer = Layer.effect(
       yield* Effect.gen(function* () {
         const ag = yield* agents.get("project-memory")
         if (!ag) {
-          yield* Effect.logWarning("project memory curation agent not found", { sessionID: input.sessionID })
+          yield* SessionProjectCuratorLog.warn("project memory curation agent not found", { sessionID: input.sessionID })
           return
         }
 
@@ -162,11 +167,11 @@ export const layer = Layer.effect(
           : ((yield* provider.getSmallModel(lastUser.info.model.providerID)) ??
             (yield* provider.getModel(lastUser.info.model.providerID, lastUser.info.model.modelID)))
 
-        const text = yield* llm
-          .stream({
+        const { text, failed } = yield* SessionCuratorStream.collectText(
+          llm.stream({
             agent: ag,
             user: lastUser.info,
-            system: [],
+            system: ag.prompt ? [ag.prompt] : [PROJECT_MEMORY_AGENT_PROMPT],
             small: true,
             tools: {},
             model: mdl,
@@ -185,13 +190,12 @@ export const layer = Layer.effect(
                 }),
               },
             ],
-          })
-          .pipe(
-            Stream.filter(LLMEvent.is.textDelta),
-            Stream.map((event) => event.text),
-            Stream.mkString,
-            Effect.orDie,
-          )
+          }),
+        )
+        if (failed) {
+          yield* SessionProjectCuratorLog.warn("project memory capture LLM failed", { sessionID: input.sessionID })
+          return
+        }
 
         const trimmed = text.trim()
         const updates = MemoryCurator.parseCaptureOutput(text)
@@ -202,7 +206,7 @@ export const layer = Layer.effect(
           outputPreview: trimmed.slice(0, 160),
         })
         if (updates.length === 0) {
-          yield* Effect.logInfo("project memory curation made no file change", {
+          yield* SessionProjectCuratorLog.info("project memory curation made no file change", {
             sessionID: input.sessionID,
             reason: "no-captures",
             outputLength: trimmed.length,
@@ -219,9 +223,10 @@ export const layer = Layer.effect(
           fs,
         }).pipe(Effect.orDie)
         if (wrote) {
-          yield* Effect.logInfo("project memory curation captured updates", {
+          yield* SessionProjectCuratorLog.info("project memory curation captured updates", {
             sessionID: input.sessionID,
             captured: updates.length,
+            reviewPending: MemoryPromotion.pendingReviewCount(nextReview),
           })
           const nextReview = MemoryCurator.normalizeReview(yield* fs.readFileStringSafe(reviewTarget).pipe(Effect.orDie))
           yield* events.publish(SessionEvent.MemoryReview.Updated, {
@@ -232,13 +237,13 @@ export const layer = Layer.effect(
           })
           return
         }
-        yield* Effect.logInfo("project memory curation made no file change", {
+        yield* SessionProjectCuratorLog.info("project memory curation made no file change", {
           sessionID: input.sessionID,
           reason: "duplicate-or-filtered",
           updates: updates.length,
         })
       }).pipe(
-        Effect.catch((cause) => Effect.logWarning("project memory curation failed", { cause })),
+        Effect.catch((cause) => SessionProjectCuratorLog.warn("project memory curation failed", { cause })),
         Effect.ensuring(
           Effect.gen(function* () {
             yield* events.publish(SessionEvent.Maintenance.Completed, {
@@ -265,15 +270,16 @@ export const layer = Layer.effect(
       const legacy = MemoryPromotion.pendingProposals(review)
       const pending = MemoryPromotion.pendingReviewCount(review)
       if (pending === 0) {
-        yield* Effect.logDebug("project memory reconcile skipped", {
+        yield* SessionProjectCuratorLog.info("project memory reconcile skipped", {
           sessionID: input.sessionID,
           reason: "no-pending-review",
         })
         return
       }
 
-      yield* Effect.logInfo("project memory reconcile starting", {
+      yield* SessionProjectCuratorLog.info("project memory reconcile starting", {
         sessionID: input.sessionID,
+        worktree: FSUtil.resolve(worktree),
         pending,
         captured: captured.length,
         legacy: legacy.length,
@@ -287,7 +293,7 @@ export const layer = Layer.effect(
 
       yield* Effect.gen(function* () {
         if (captured.length === 0) {
-          yield* processReview({
+          const remaining = yield* processReview({
             sessionID: SessionSchema.ID.make(input.sessionID),
             worktree,
             review,
@@ -296,15 +302,56 @@ export const layer = Layer.effect(
             events,
             questions,
           })
+          yield* SessionProjectCuratorLog.info("project memory reconcile finished", {
+            sessionID: input.sessionID,
+            path: "legacy-review",
+            remaining,
+          })
           return
         }
 
         const ag = yield* agents.get("project-memory")
-        if (!ag) return
+        if (!ag) {
+          yield* SessionProjectCuratorLog.warn("project memory reconcile agent not found, using captured-update fallback", {
+            sessionID: input.sessionID,
+          })
+          const remaining = yield* processPromotion({
+            sessionID: SessionSchema.ID.make(input.sessionID),
+            worktree,
+            review,
+            plan: MemoryPromotion.PromotionPlan.make({ updateRefs: [], ops: [] }),
+            fs,
+            events,
+          })
+          yield* SessionProjectCuratorLog.info("project memory reconcile finished", {
+            sessionID: input.sessionID,
+            path: "captured-fallback",
+            remaining,
+          })
+          return
+        }
         const lastUser = [...input.history]
           .reverse()
           .find((message): message is SessionV1.WithParts & { info: SessionV1.User } => message.info.role === "user")
-        if (!lastUser) return
+        if (!lastUser) {
+          yield* SessionProjectCuratorLog.warn("project memory reconcile missing user message, using captured-update fallback", {
+            sessionID: input.sessionID,
+          })
+          const remaining = yield* processPromotion({
+            sessionID: SessionSchema.ID.make(input.sessionID),
+            worktree,
+            review,
+            plan: MemoryPromotion.PromotionPlan.make({ updateRefs: [], ops: [] }),
+            fs,
+            events,
+          })
+          yield* SessionProjectCuratorLog.info("project memory reconcile finished", {
+            sessionID: input.sessionID,
+            path: "captured-fallback",
+            remaining,
+          })
+          return
+        }
 
         const files: Record<string, string> = {}
         for (const file of MEMORY_FILES) {
@@ -321,11 +368,15 @@ export const layer = Layer.effect(
           : ((yield* provider.getSmallModel(lastUser.info.model.providerID)) ??
             (yield* provider.getModel(lastUser.info.model.providerID, lastUser.info.model.modelID)))
 
-        const text = yield* llm
-          .stream({
+        const promotionSystem = [
+          ag.prompt ?? PROJECT_MEMORY_AGENT_PROMPT,
+          PROJECT_MEMORY_PROMOTION_PROMPT,
+        ]
+        const { text, failed } = yield* SessionCuratorStream.collectText(
+          llm.stream({
             agent: ag,
             user: lastUser.info,
-            system: [PROJECT_MEMORY_PROMOTION_PROMPT],
+            system: promotionSystem,
             small: true,
             tools: {},
             model: mdl,
@@ -342,16 +393,24 @@ export const layer = Layer.effect(
                 }),
               },
             ],
+          }),
+        )
+        if (failed) {
+          yield* SessionProjectCuratorLog.warn("project memory promotion LLM failed, using captured-update fallback", {
+            sessionID: input.sessionID,
           })
-          .pipe(
-            Stream.filter(LLMEvent.is.textDelta),
-            Stream.map((event) => event.text),
-            Stream.mkString,
-            Effect.orDie,
-          )
+        }
 
-        const plan = MemoryPromotion.parsePromotionPlan(text)
-        yield* processPromotion({
+        const plan =
+          failed || !text.trim()
+            ? MemoryPromotion.PromotionPlan.make({ updateRefs: [], ops: [] })
+            : MemoryPromotion.parsePromotionPlan(text)
+        if (!failed && plan.ops.length === 0 && captured.length > 0) {
+          yield* SessionProjectCuratorLog.warn("project memory promotion plan empty, using captured-update fallback", {
+            sessionID: input.sessionID,
+          })
+        }
+        const remaining = yield* processPromotion({
           sessionID: SessionSchema.ID.make(input.sessionID),
           worktree,
           review,
@@ -359,8 +418,14 @@ export const layer = Layer.effect(
           fs,
           events,
         })
+        yield* SessionProjectCuratorLog.info("project memory reconcile finished", {
+          sessionID: input.sessionID,
+          path: "promotion-plan",
+          planOps: plan.ops.length,
+          remaining,
+        })
       }).pipe(
-        Effect.catch((cause) => Effect.logWarning("project memory reconcile failed", { cause })),
+        Effect.catch((cause) => SessionProjectCuratorLog.warn("project memory reconcile failed", { cause })),
         Effect.ensuring(
           Effect.gen(function* () {
             yield* events.publish(SessionEvent.Maintenance.Completed, {

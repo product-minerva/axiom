@@ -10,6 +10,8 @@ import { PluginV2 } from "../plugin"
 import { PROJECT_CONTEXT_AGENT_PROMPT } from "../agent-project/prompt"
 import { PROJECT_MEMORY_AGENT_PROMPT } from "../agent-project/memory-prompt"
 import { editPermissions } from "../agent-project/memory-permissions"
+import { editPermissions as taskEditPermissions } from "../agent-project/task-permissions"
+import { PROJECT_TASKS_AGENT_PROMPT } from "../agent-project/task-prompt"
 
 const TRUNCATION_GLOB = path.join(Global.Path.data, "tool-output", "*")
 const BUILD_SYSTEM =
@@ -131,7 +133,7 @@ export const Plugin = PluginV2.define({
         item.system ??= BUILD_SYSTEM
         item.mode = "primary"
         item.permissions.push(
-          ...PermissionV2.merge(defaults, editPermissions, [
+          ...PermissionV2.merge(defaults, editPermissions, taskEditPermissions, [
             { action: "question", resource: "*", effect: "allow" },
             { action: "plan_enter", resource: "*", effect: "allow" },
           ]),
@@ -219,6 +221,14 @@ export const Plugin = PluginV2.define({
         item.mode = "primary"
         item.hidden = true
         item.system = PROJECT_MEMORY_AGENT_PROMPT
+        item.permissions.push(...PermissionV2.merge(defaults, [{ action: "*", resource: "*", effect: "deny" }]))
+      })
+
+      editor.update(AgentV2.ID.make("project-tasks"), (item) => {
+        item.description = "Updates project task state after a session completes"
+        item.mode = "primary"
+        item.hidden = true
+        item.system = PROJECT_TASKS_AGENT_PROMPT
         item.permissions.push(...PermissionV2.merge(defaults, [{ action: "*", resource: "*", effect: "deny" }]))
       })
     })

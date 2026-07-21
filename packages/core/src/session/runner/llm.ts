@@ -29,6 +29,7 @@ import { FSUtil } from "../../fs-util"
 import { ProjectContextCurator } from "../../agent-project/curator"
 import { MemoryCurator } from "../../agent-project/memory-curator"
 import { MemoryReconcile } from "../../agent-project/memory-reconcile"
+import { ProjectTasksCurator } from "../../agent-project/task-curator"
 import { SessionEvent } from "../event"
 import { SessionHistory } from "../history"
 import { SessionInput } from "../input"
@@ -136,6 +137,15 @@ export const layer = Layer.effect(
       catalog: yield* Catalog.Service,
       fs: yield* FSUtil.Service,
       questions: yield* QuestionV2.Service,
+    })
+    const projectTasks = ProjectTasksCurator.make({
+      events,
+      llm,
+      store,
+      agents,
+      models,
+      catalog: yield* Catalog.Service,
+      fs: yield* FSUtil.Service,
     })
     const getSession = Effect.fn("SessionRunner.getSession")(function* (sessionID: SessionSchema.ID) {
       const session = yield* store.get(sessionID)
@@ -439,6 +449,10 @@ export const layer = Layer.effect(
         sessionID: input.sessionID,
         worktree: location.project.directory,
       }).pipe(Effect.catch((cause) => Effect.logWarning("project memory reconcile failed", { cause })))
+      yield* projectTasks.maybeUpdate({
+        sessionID: input.sessionID,
+        worktree: location.project.directory,
+      }).pipe(Effect.catch((cause) => Effect.logWarning("project tasks curation failed", { cause })))
     })
 
     return Service.of({

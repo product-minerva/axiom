@@ -1228,7 +1228,7 @@ export type GlobalEvent = {
         properties: {
           timestamp: number
           sessionID: string
-          phase: "project-context" | "project-memory" | "project-memory-reconcile"
+          phase: "project-context" | "project-memory" | "project-memory-reconcile" | "project-tasks"
           label: string
         }
       }
@@ -1238,7 +1238,7 @@ export type GlobalEvent = {
         properties: {
           timestamp: number
           sessionID: string
-          phase: "project-context" | "project-memory" | "project-memory-reconcile"
+          phase: "project-context" | "project-memory" | "project-memory-reconcile" | "project-tasks"
         }
       }
     | {
@@ -3650,7 +3650,7 @@ export type SyncEventSessionNextMaintenanceStarted = {
     data: {
       timestamp: number
       sessionID: string
-      phase: "project-context" | "project-memory" | "project-memory-reconcile"
+      phase: "project-context" | "project-memory" | "project-memory-reconcile" | "project-tasks"
       label: string
     }
   }
@@ -3667,7 +3667,7 @@ export type SyncEventSessionNextMaintenanceCompleted = {
     data: {
       timestamp: number
       sessionID: string
-      phase: "project-context" | "project-memory" | "project-memory-reconcile"
+      phase: "project-context" | "project-memory" | "project-memory-reconcile" | "project-tasks"
     }
   }
 }
@@ -4847,7 +4847,7 @@ export type EventSessionNextMaintenanceStarted = {
   properties: {
     timestamp: number
     sessionID: string
-    phase: "project-context" | "project-memory" | "project-memory-reconcile"
+    phase: "project-context" | "project-memory" | "project-memory-reconcile" | "project-tasks"
     label: string
   }
 }
@@ -4858,7 +4858,7 @@ export type EventSessionNextMaintenanceCompleted = {
   properties: {
     timestamp: number
     sessionID: string
-    phase: "project-context" | "project-memory" | "project-memory-reconcile"
+    phase: "project-context" | "project-memory" | "project-memory-reconcile" | "project-tasks"
   }
 }
 

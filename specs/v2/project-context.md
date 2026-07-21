@@ -37,8 +37,12 @@ Curation is a visible maintenance phase. Hosts bridge maintenance events into `s
 
 Post-drain `MemoryCurator.maybeUpdate` may append proposals to `.agent/memory/review.md`. See [project-memory.md](./project-memory.md). Final memory files require user approval; automatic writes are limited to review inbox proposals.
 
+## Task state
+
+Post-drain `ProjectTasksCurator.maybeUpdate` may update `.agent/tasks/active.md`, `.agent/tasks/backlog.md`, and archive completed work. See [project-tasks.md](./project-tasks.md).
+
 ## Non-goals (v1)
 
 - Automatic writes to final `.agent/memory/*` files (decisions, conventions, commands, pitfalls, glossary)
-- Automatic writes to `.agent/tasks/*` or `.agent/sessions/checkpoints/`
+- Automatic writes to `.agent/sessions/checkpoints/`
 - Initial full-repo discovery before the first completed session with evidence

@@ -149,7 +149,14 @@ export const serializeCapturedUpdate = (input: {
     .filter(Boolean)
     .join("\n")
 
-export const pendingCapturedUpdates = (review: string) => parseCapturedUpdates(review)
+export const pendingCapturedUpdates = (review: string) => {
+  const captured = parseCapturedUpdates(review)
+  if (captured.length > 0) return captured
+  if (!review.includes(PROPOSED_MEMORY_SECTION)) return captured
+  const tail = review.slice(review.indexOf(PROPOSED_MEMORY_SECTION) + PROPOSED_MEMORY_SECTION.length).trim()
+  if (!tail.includes("Update:")) return captured
+  return parseCaptureOutput(tail)
+}
 
 export const parseProposals = (review: string) => {
   const section = proposalSection(review)
@@ -329,6 +336,33 @@ export const promote = Effect.fn("MemoryPromotion.promote")(function* (input: {
   const entry = formatEntry(input.proposal)
   const merged = mergeSection(input.proposal.destination, base, entry, input.replace === true)
   yield* input.fs.writeWithDirs(target, merged.endsWith("\n") ? merged : `${merged}\n`)
+})
+
+const capturedDestination = (hints: string | undefined) => {
+  const hinted = hints?.split(",")[0]?.trim().replace(/^\.agent\//, "") ?? "memory/conventions.md"
+  return FINAL_MEMORY_FILES.includes(hinted as (typeof FINAL_MEMORY_FILES)[number])
+    ? hinted
+    : "memory/conventions.md"
+}
+
+export const promoteCaptured = Effect.fn("MemoryPromotion.promoteCaptured")(function* (input: {
+  update: CapturedUpdate
+  worktree: AbsolutePath
+  fs: FSUtil.Interface
+}) {
+  const destination = capturedDestination(input.update.hints)
+  yield* promote({
+    proposal: Proposal.make({
+      id: input.update.id,
+      fact: input.update.summary,
+      source: input.update.evidence,
+      destination,
+      status: "accepted",
+      block: input.update.block,
+    }),
+    worktree: input.worktree,
+    fs: input.fs,
+  })
 })
 
 export const applyPromotionPlan = Effect.fn("MemoryPromotion.applyPromotionPlan")(function* (input: {

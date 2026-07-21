@@ -6,6 +6,7 @@ import { SystemContext } from "./index"
 import { InstructionContext } from "../instruction-context"
 import { ProjectContext } from "../project-context"
 import { ProjectMemory } from "../project-memory"
+import { ProjectTasks } from "../project-tasks"
 import { SystemContextRegistry } from "./registry"
 
 const builtIns = Layer.effectDiscard(
@@ -47,6 +48,7 @@ export const layer = Layer.mergeAll(
   InstructionContext.layer,
   ProjectContext.layer,
   ProjectMemory.layer,
+  ProjectTasks.layer,
 ).pipe(Layer.provideMerge(SystemContextRegistry.layer))
 
 export const locationLayer = layer

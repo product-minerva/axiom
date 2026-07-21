@@ -14,7 +14,9 @@ import PROMPT_COMPACTION from "./prompt/compaction.txt"
 import PROMPT_EXPLORE from "./prompt/explore.txt"
 import { PROJECT_CONTEXT_AGENT_PROMPT } from "@opencode-ai/core/agent-project/prompt"
 import { PROJECT_MEMORY_AGENT_PROMPT } from "@opencode-ai/core/agent-project/memory-prompt"
+import { PROJECT_TASKS_AGENT_PROMPT } from "@opencode-ai/core/agent-project/task-prompt"
 import { editPermissions as memoryEditPermissions } from "@opencode-ai/core/agent-project/memory-permissions"
+import { editPermissions as taskEditPermissions } from "@opencode-ai/core/agent-project/task-permissions"
 import PROMPT_SUMMARY from "./prompt/summary.txt"
 import PROMPT_TITLE from "./prompt/title.txt"
 import { Permission } from "@/permission"
@@ -149,7 +151,7 @@ export const layer = Layer.effect(
                 question: "allow",
                 plan_enter: "allow",
                 edit: Object.fromEntries(
-                  memoryEditPermissions.map((rule) => [rule.resource, rule.effect]),
+                  [...memoryEditPermissions, ...taskEditPermissions].map((rule) => [rule.resource, rule.effect]),
                 ),
               }),
               user,
@@ -282,6 +284,22 @@ export const layer = Layer.effect(
               user,
             ),
             prompt: PROJECT_MEMORY_AGENT_PROMPT,
+          },
+          "project-tasks": {
+            name: "project-tasks",
+            description: "Updates project task state after a session completes",
+            mode: "primary",
+            options: {},
+            native: true,
+            hidden: true,
+            permission: Permission.merge(
+              defaults,
+              Permission.fromConfig({
+                "*": "deny",
+              }),
+              user,
+            ),
+            prompt: PROJECT_TASKS_AGENT_PROMPT,
           },
           summary: {
             name: "summary",

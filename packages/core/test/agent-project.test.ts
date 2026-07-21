@@ -3,6 +3,7 @@ import path from "path"
 import { Effect, Layer } from "effect"
 import { AgentProject } from "@opencode-ai/core/agent-project/scaffold"
 import { MEMORY_TEMPLATES, LEGACY_MEMORY_TEMPLATES } from "@opencode-ai/core/agent-project/memory-template"
+import { TASK_TEMPLATES } from "@opencode-ai/core/agent-project/task-template"
 import { PROJECT_CONTEXT_TEMPLATE } from "@opencode-ai/core/agent-project/template"
 import { Database } from "@opencode-ai/core/database/database"
 import { EventV2 } from "@opencode-ai/core/event"
@@ -113,6 +114,11 @@ function expectLayout(fs: FSUtil.Interface, root: string) {
       const memoryTemplate = MEMORY_TEMPLATES[file as keyof typeof MEMORY_TEMPLATES]
       if (memoryTemplate) {
         expect(yield* fs.readFileString(target)).toBe(memoryTemplate)
+        continue
+      }
+      const taskTemplate = TASK_TEMPLATES[file as keyof typeof TASK_TEMPLATES]
+      if (taskTemplate) {
+        expect(yield* fs.readFileString(target)).toBe(taskTemplate)
         continue
       }
       expect(yield* fs.readFileString(target)).toBe("")
@@ -246,7 +252,7 @@ describe("AgentProject.scaffold", () => {
           yield* AgentProject.scaffold(worktree).pipe(Effect.provide(layer))
           expect(yield* fs.readFileString(path.join(root, "project-context.md"))).toBe("existing context")
           expect(yield* fs.readFileString(path.join(root, "memory/decisions.md"))).toBe("existing decision")
-          expect(yield* fs.readFileString(path.join(root, "tasks/active.md"))).toBe("")
+          expect(yield* fs.readFileString(path.join(root, "tasks/active.md"))).toBe(TASK_TEMPLATES["tasks/active.md"])
         }),
       ),
     ),

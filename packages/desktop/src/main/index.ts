@@ -318,7 +318,14 @@ const main = Effect.gen(function* () {
       spawnLocalServer(hostname, port, password, {
         userDataPath: app.getPath("userData"),
         onStdout: (message) => writeLog("server", "stdout", { message }),
-        onStderr: (message) => writeLog("server", "stderr", { message }, "warn"),
+        onStderr: (message) => {
+          const text = message.trim()
+          if (text.startsWith("[project-curator]")) {
+            writeLog("server", text)
+            return
+          }
+          writeLog("server", "stderr", { message: text }, "warn")
+        },
         onExit: (code) => writeLog("utility", "sidecar exited", { code }, "warn"),
       }),
     )
